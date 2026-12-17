@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>City Bus Route Tracking &amp; Alert System</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f9;
+      color: #1f2937;
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 1000px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    h1 { font-size: 1.5rem; color: #111827; }
+    .subtitle { font-size: 0.9rem; color: #6b7280; }
+    .live-pill {
+      background: #dcfce7;
+      color: #166534;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .banner {
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      display: none;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .bus-id { font-weight: 700; font-size: 0.95rem; color: #2563eb; }
+    .badge {
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-on-time { background: #dcfce7; color: #166534; }
+    .badge-arriving { background: #dbeafe; color: #1e40af; }
+    .badge-delayed { background: #fee2e2; color: #991b1b; }
+    .route-name { font-weight: 600; margin-bottom: 8px; }
+    .stop-info { font-size: 0.88rem; color: #4b5563; margin-bottom: 10px; }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #2563eb;
+      transition: width 0.4s ease;
+    }
+    .eta { font-size: 0.85rem; font-weight: 600; color: #111827; }
+    .panels {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    h2 { font-size: 1.1rem; margin-bottom: 12px; color: #111827; }
+    form { display: flex; flex-direction: column; gap: 10px; }
+    input, select, button {
+      padding: 9px 12px;
+      border-radius: 6px;
+      border: 1px solid #d1d5db;
+      font-size: 0.9rem;
+    }
+    button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    .alert-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .alert-item {
+      padding: 10px;
+      border-radius: 6px;
+      background: #f9fafb;
+      border-left: 4px solid #f59e0b;
+      font-size: 0.85rem;
+    }
+    .alert-item.danger { border-left-color: #dc2626; background: #fef2f2; }
+    .meta { font-size: 0.75rem; color: #6b7280; margin-top: 2px; }
+    .form-msg { font-size: 0.82rem; color: #166534; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>City Bus Route Tracking &amp; Alert System</h1>
+        <p class="subtitle">Real-time route status and arrival notifications</p>
+      </div>
+      <span class="live-pill" id="last-updated">Live: Connecting...</span>
+    </header>
+
+    <div id="notification-banner" class="banner"></div>
+
+    <section id="bus-grid" class="grid"></section>
+
+    <section class="panels">
+      <div class="card">
+        <h2>Subscribe to Arrival Alert</h2>
+        <form id="subscribe-form">
+          <select id="sub-bus" required>
+            <option value="BUS-101">BUS-101 - Downtown Express</option>
+            <option value="BUS-204">BUS-204 - Crosstown Loop</option>
+            <option value="BUS-309">BUS-309 - Metro Connector</option>
+          </select>
+          <input type="text" id="sub-contact" placeholder="Your name or email" required />
+          <input type="number" id="sub-threshold" min="1" max="30" value="3" placeholder="Alert when ETA <= minutes" required />
+          <button type="submit">Enable Arrival Alert</button>
+          <div id="sub-msg" class="form-msg"></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Service Alerts</h2>
+        <ul id="alert-list" class="alert-list"></ul>
+        <form id="alert-form">
+          <select id="alert-bus" required>
+            <option value="BUS-101">BUS-101</option>
+            <option value="BUS-204">BUS-204</option>
+            <option value="BUS-309">BUS-309</option>
+          </select>
+          <input type="text" id="alert-message" placeholder="Report delay or route update..." required />
+          <select id="alert-severity">
+            <option value="warning">Advisory (Warning)</option>
+            <option value="danger">Delay (High Priority)</option>
+          </select>
+          <button type="submit">Post Service Alert</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function badgeClass(status) {
+      if (status === "Delayed") return "badge badge-delayed";
+      if (status === "Arriving Soon") return "badge badge-arriving";
+      return "badge badge-on-time";
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch("/api/buses");
+        const data = await res.json();
+
+        document.getElementById("last-updated").textContent = "Live: " + data.updated_at;
+
+        const grid = document.getElementById("bus-grid");
+        grid.innerHTML = data.buses.map(bus => `
+          <div class="card">
+            <div class="card-header">
+              <span class="bus-id">${bus.bus_id}</span>
+              <span class="${badgeClass(bus.status)}">${bus.status}</span>
+            </div>
+            <div class="route-name">${bus.route_name}</div>
+            <div class="stop-info">
+              <strong>Current:</strong> ${bus.current_stop}<br />
+              <strong>Next:</strong> ${bus.next_stop}
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width: ${bus.progress}%"></div>
+            </div>
+            <div class="eta">Next stop ETA: ${bus.eta_minutes} min</div>
+          </div>
+        `).join("");
+
+        const alertList = document.getElementById("alert-list");
+        alertList.innerHTML = data.alerts.map(a => `
+          <li class="alert-item ${a.severity === "danger" ? "danger" : ""}">
+            <strong>${escapeHtml(a.bus_id)}:</strong> ${escapeHtml(a.message)}
+            <div class="meta">${escapeHtml(a.timestamp)}</div>
+          </li>
+        `).join("");
+
+        const banner = document.getElementById("notification-banner");
+        if (data.notifications.length > 0) {
+          banner.style.display = "block";
+          banner.innerHTML = data.notifications.map(n => `<div>${escapeHtml(n)}</div>`).join("");
+        } else {
+          banner.style.display = "none";
+        }
+      } catch (err) {
+        document.getElementById("last-updated").textContent = "Connection error";
+      }
+    }
+
+    document.getElementById("subscribe-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bus_id: document.getElementById("sub-bus").value,
+          contact: document.getElementById("sub-contact").value,
+          threshold_minutes: document.getElementById("sub-threshold").value
+        })
+      });
+      if (res.ok) {
+        document.getElementById("sub-msg").textContent = "Alert subscription active!";
+        document.getElementById("sub-contact").value = "";
+        fetchStatus();
+      }
+    });
+
+    document.getElementById("alert-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/alerts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bus_id: document.getElementById("alert-bus").value,
+          message: document.getElementById("alert-message").value,
+          severity: document.getElementById("alert-severity").value
+        })
+      });
+      if (res.ok) {
+        document.getElementById("alert-message").value = "";
+        fetchStatus();
+      }
+    });
+
+    fetchStatus();
+    setInterval(fetchStatus, 5000);
+  </script>
+</body>
+</html>
